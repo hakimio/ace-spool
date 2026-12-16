@@ -1,0 +1,57 @@
+# ACE Spool
+
+Android app that reads and writes the NFC tags on Anycubic ACE filament spools, and keeps a list of your spools.
+It works offline. Needs Android 7 or newer and a phone with NFC.
+
+## Build
+
+You need JDK 17 or newer and the Android SDK (platform 37, build-tools 37.0.0). Put the SDK path in
+`local.properties`, for example `sdk.dir=C:/Users/you/Android/Sdk`.
+
+```
+./gradlew assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Run the tests with `./gradlew testDebugUnitTest`.
+
+## Install
+
+**By file:** copy the APK to the phone, open it, and allow installs from that app when Android asks.
+
+**By USB:** turn on USB debugging on the phone, connect it, and run:
+
+```
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+`adb` is in the SDK's `platform-tools` folder.
+
+## Use
+
+- **Scan:** hold a tag to the back of the phone. You see the chip, UID, filament details and a full dump, which you can
+  copy or share. *Clone this tag* loads it into the write form, and *Open a copied dump* does the same from text.
+- **Write:** fill in the form or pick something under *Start from*, tap *Write tag*, then hold the tag to the phone.
+  The app reads everything back and tells you whether it matches.
+- **Filaments:** your spools, and *Find filament* to search about 6,700 filaments offline.
+
+Only pages 0x04–0x27 are ever written. The UID, lock and config pages are never touched. Locked and
+password-protected tags are refused before anything is written.
+
+**SKU:** the ACE seems to accept a tag only if it has a real Anycubic SKU, so for other brands the app suggests the
+closest Anycubic one. This comes from
+[one person's experiments](https://github.com/mrRobot62/anycubic_filament_sku_sniffer), not from Anycubic.
+
+## 3D Filament Profiles account (optional)
+
+Tap the person icon and paste an API key from [3dfilamentprofiles.com](https://3dfilamentprofiles.com/docs/api)
+(a paid feature there). You can then search their database and sync spools. The key is stored encrypted on the phone.
+Only spools added from their search can be synced. Others stay on the phone.
+
+## Maintenance
+
+- Refresh the offline catalogue: download [filaments.json](https://donkie.github.io/SpoolmanDB/filaments.json), then run
+  `python tools/build_catalog.py filaments.json`.
+- Build against another API server: add `-PapiBase=http://10.0.2.2:8099/api/v1`. An `http` address also allows
+  unencrypted traffic, so use it only for testing.
+
+Data sources and licences are in [NOTICE.md](NOTICE.md).
