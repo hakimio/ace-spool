@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.jks
+*.keystore
+.claude/
+
+# Reference material: third-party pages and screenshots, kept local only
+3dfilamentprofiles API reference/
+Inspiration screenshots/
