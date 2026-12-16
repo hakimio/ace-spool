@@ -1,0 +1,119 @@
+package com.acespool.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import com.acespool.app.databinding.PanelScanBinding
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.UUID
+
+/** Shows the last tag that was read. */
+class ScanPanel(
+    private val ui: PanelScanBinding,
+    private val model: AppModel,
+    private val say: (String) -> Unit,
+    private val onClone: (TagData) -> Unit,
+    private val onOpenSpool: (Spool) -> Unit,
+) {
+    private val context = ui.root.context
+    private val clipboard = context.getSystemService(ClipboardManager::class.java)
+
+    init {
+        ui.copyDump.setOnClickListener {
+            val text = model.scan?.asText() ?: return@setOnClickListener
+            clipboard.setPrimaryClip(ClipData.newPlainText("Tag dump", text))
+            say("Dump copied")
+        }
+        ui.shareDump.setOnClickListener {
+            val text = model.scan?.asText() ?: return@setOnClickListener
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            context.startActivity(Intent.createChooser(send, "Share tag dump"))
+        }
+        ui.pasteDump.setOnClickListener {
+            val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+            val pages = Dump.parse(text)
+            if (pages == null) say("Copy a tag dump first, with lines like [04] 7B 00 65 00")
+            else show(TagScan(ByteArray(0), null, pages))
+        }
+        ui.copyToForm.setOnClickListener { model.scan?.data?.let(onClone) }
+        ui.saveSpool.setOnClickListener { save() }
+        refresh()
+    }
+
+    fun show(scan: TagScan) {
+        model.scan = scan
+        refresh()
+        ui.root.scrollTo(0, 0)
+    }
+
+    fun refresh() {
+        val scan = model.scan
+        ui.result.shown(scan != null)
+        if (scan == null) return
+        val pasted = scan.uid.isEmpty()
+        val data = scan.data
+        val spool = if (pasted) null else model.store.byTag(scan.uid.toHex(""))
+        ui.scanTitle.text = "Hold another tag to your phone"
+        ui.scanHint.text = "The result below is replaced when a new tag is read."
+
+        ui.spoolCard.shown(spool != null)
+        if (spool != null) {
+            ui.spoolText.text = "This is your spool ${spool.title}, with ${spool.remainingG} g left. Tap to open it."
+            ui.spoolCard.setOnClickListener { onOpenSpool(spool) }
+        }
+
+        ui.dataCard.shown(data != null)
+        if (data != null) {
+            ui.specs.show(Skus.describe(data.sku)?.series ?: data.type, Skus.describe(data.sku)?.colour ?: data.brand, data)
+            val notes = TagData.compatibilityNotes(scan.pages)
+            ui.notes.shown(notes.isNotEmpty())
+            ui.notes.text = "The ACE may not recognise this tag:\n" + notes.joinToString("\n") { "• $it" }
+            ui.saveSpool.shown(spool == null)
+        }
+
+        ui.chip.text = if (pasted) "Pasted dump" else scan.chipLabel
+        ui.chipDetail.text = listOfNotNull(
+            if (pasted) null else "UID ${scan.uidHex}",
+            "${scan.pages.size} pages",
+            if (data == null) "No Anycubic ACE data on this tag. It may be blank: fill in the Write tab to use it." else null,
+            if (scan.passwordProtected) "Password protected: this tag can be read and cloned, but not rewritten." else null,
+            scan.stoppedEarly,
+        ).joinToString("\n")
+        ui.dump.text = Dump.format(scan.pages)
+    }
+
+    private fun save() {
+        val scan = model.scan ?: return
+        val data = scan.data ?: return
+        val uid = scan.uid.toHex("")
+        val mine = model.store.all()
+
+        fun saveNew() {
+            val sku = Skus.describe(data.sku)
+            model.store.put(
+                Spool(
+                    id = UUID.randomUUID().toString(),
+                    brand = if (data.brand == "AC") "Anycubic" else data.brand,
+                    material = if (sku != null && sku.type == data.type) sku.series else data.type,
+                    name = sku?.colour.orEmpty().ifEmpty { data.hex },
+                    tag = data, remainingG = data.weightG,
+                    tagIds = if (uid.isEmpty()) emptyList() else listOf(uid),
+                ),
+            )
+            say("Saved to My spools")
+            model.onSpoolsChanged()
+        }
+        if (uid.isEmpty() || mine.isEmpty()) return saveNew()
+        MaterialAlertDialogBuilder(context)
+            .setTitle("Save spool")
+            .setItems(arrayOf("As a new spool") + mine.map { "This is ${it.title} (${it.remainingG} g)" }) { _, i ->
+                if (i == 0) return@setItems saveNew()
+                model.store.linkTag(mine[i - 1].id, uid)
+                say("Tag linked to ${mine[i - 1].title}")
+                model.onSpoolsChanged()
+                model.sync()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+}

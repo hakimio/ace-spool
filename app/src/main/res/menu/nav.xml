@@ -1,0 +1,5 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_scan" android:icon="@drawable/ic_scan" android:title="Scan" />
+    <item android:id="@+id/nav_write" android:icon="@drawable/ic_write" android:title="Write" />
+    <item android:id="@+id/nav_library" android:icon="@drawable/ic_spools" android:title="Filaments" />
+</menu>
