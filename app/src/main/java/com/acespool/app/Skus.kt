@@ -3,6 +3,9 @@ package com.acespool.app
 /** An Anycubic product code. [rgb] is approximate. */
 data class Sku(val sku: String, val series: String, val colour: String, val rgb: Int?) {
     val type: String get() = aceType(series)
+
+    /** Goes by the name first, since [rgb] is rough: "Brown" is listed with a red. Null for multi-colour filament. */
+    val hue: Hue? by lazy { if ("Dual" in series) null else Hue.named(colour) ?: rgb?.let(Hue::of) }
     val label: String get() = listOf(series, colour).filter { it.isNotEmpty() }.joinToString(" · ")
 }
 
@@ -44,13 +47,24 @@ object Skus {
     }
 
     /**
-     * SKUs for [material], best match first: same finish if Anycubic makes it, then the same colour name,
-     * then the nearest colour. The listed colours are rough, so a match within the colour family goes first.
+     * SKUs for [material], best match first. The colour family counts most, as the ACE may show the SKU's colour
+     * instead of the tag's. Then come the same finish, the same colour name and the nearest shade.
      */
     fun ranked(material: String, rgb: Int, name: String = ""): List<Sku> {
         fun plain(s: String) = s.lowercase().replace("gray", "grey").trim()
         val type = aceType(material)
         val finish = FINISHES.firstOrNull { material.contains(it, ignoreCase = true) }
+        val seeThrough = SEE_THROUGH.containsMatchIn("$material $name")
+        val named = Hue.named(name)
+        // Beige and skin tones count as orange or yellow by hue, but look nothing like it.
+        val beige = isPale(rgb) && Hue.of(rgb).let { it == Hue.ORANGE || it == Hue.YELLOW }
+        fun sameName(s: Sku) = plain(s.colour) == plain(name)
+        fun offFamily(s: Sku, hue: Hue?) = hue != null && s.hue != hue && !sameName(s)
+        fun offShade(s: Sku) = when {
+            !beige -> offFamily(s, Hue.of(rgb))
+            s.hue == Hue.BROWN -> false
+            else -> !isPale(s.rgb!!) || Hue.of(s.rgb) !in listOf(Hue.WHITE, Hue.ORANGE, Hue.YELLOW)
+        }
         fun offFinish(s: Sku) = when {
             finish != null -> finish !in s.series
             else -> FINISHES.any { it in s.series }
@@ -58,10 +72,18 @@ object Skus {
         return all.filter { it.type == type }
             .sortedWith(
                 compareBy(
-                    { offFinish(it) }, { plain(it.colour) != plain(name) }, { Hue.of(it.rgb!!) != Hue.of(rgb) },
-                    { distance(it.rgb!!, rgb) }, { "Refill" in it.series }, { it.colour == "Clear" },
+                    { offFamily(it, named) }, { offShade(it) },
+                    { SEE_THROUGH.containsMatchIn(it.colour) != seeThrough }, { offFinish(it) }, { !sameName(it) },
+                    { distance(it.rgb!!, rgb) }, { "Refill" in it.series },
                 ),
             )
+    }
+
+    private val SEE_THROUGH = Regex("trans|clear", RegexOption.IGNORE_CASE)
+
+    private fun isPale(rgb: Int): Boolean {
+        val parts = listOf(rgb shr 16 and 0xFF, rgb shr 8 and 0xFF, rgb and 0xFF)
+        return parts.max() > 170 && parts.min() > parts.max() * 0.55
     }
 
     fun closest(material: String, rgb: Int, name: String = ""): Sku? = ranked(material, rgb, name).firstOrNull()

@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
 
         writePanel = WritePanel(ui.write, model.store, ::startWriting)
         libraryPanel = LibraryPanel(ui.library, model, ::say, ::openForm, ::showAccount)
-        scanPanel = ScanPanel(ui.scan, model, ::say, { openForm(it, it.type, null) }, { libraryPanel.open(it) })
+        scanPanel = ScanPanel(ui.scan, model, ::say, { tag, what -> openForm(tag, what.material, what.name, null) }, { libraryPanel.open(it) })
         model.onSpoolsChanged = ::refreshSpools
 
         ui.nav.setOnItemSelectedListener { showTab(it.itemId); true }
@@ -137,8 +137,8 @@ class MainActivity : AppCompatActivity() {
         libraryPanel.refresh()
     }
 
-    private fun openForm(tag: TagData, material: String, spool: Spool?) {
-        writePanel.fill(tag, material, spool)
+    private fun openForm(tag: TagData, material: String, colourName: String, spool: Spool?) {
+        writePanel.fill(tag, material, colourName, spool)
         ui.nav.selectedItemId = R.id.nav_write
     }
 
@@ -173,6 +173,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: IOException) {
                     null
                 }
+                model.catalog // loads here rather than on the main thread, which needs it to name the filament
                 runOnUiThread {
                     if (isDestroyed || model.mode != TagMode.Read) return@runOnUiThread
                     ui.nav.selectedItemId = R.id.nav_scan

@@ -23,6 +23,7 @@ data class TagData(
     val weightG: Int = 1000,
 ) {
     val hex: String get() = "#%06X".format(rgb and 0xFFFFFF)
+    val isAnycubic: Boolean get() = brand.isEmpty() || brand.equals("AC", ignoreCase = true)
     val diameterMm: String get() = "%d.%02d".format(diameter / 100, diameter % 100)
 
     /** Problems that make this data impossible to store, or plainly wrong. Empty when it can be written. */

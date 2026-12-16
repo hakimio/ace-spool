@@ -33,7 +33,7 @@ fun aceType(material: String): String {
 /** Cuts text down to what fits in a tag field. */
 fun tagText(s: String) = s.filter { it in ' '..'~' }.take(TagData.TEXT_BYTES).trim()
 
-private fun tagBrand(brand: String) = if (brand.equals("Anycubic", ignoreCase = true)) "AC" else tagText(brand)
+fun tagBrand(brand: String) = if (brand.equals("Anycubic", ignoreCase = true)) "AC" else tagText(brand)
 
 /** Metres of filament in [grams]. Genuine tags say 330 m per kg whatever the material's density. */
 fun lengthOf(grams: Int) = grams * 330 / 1000
@@ -83,6 +83,14 @@ enum class Hue(val label: String, val swatch: Int) {
     BLUE("Blue", 0x1E88E5), PURPLE("Purple", 0x8E24AA), PINK("Pink", 0xF06292);
 
     companion object {
+        private val WORDS = entries.associateBy { it.label.lowercase() } + mapOf(
+            "gray" to GREY, "silver" to GREY, "violet" to PURPLE, "bronze" to BROWN, "copper" to BROWN,
+            "beige" to ORANGE, "cream" to ORANGE, // where their hue puts them; keeps them apart from white
+        )
+
+        /** The family a colour name mentions: brown for "Coffee Brown". Null if it mentions none or several. */
+        fun named(name: String): Hue? = name.lowercase().split(Regex("[^a-z]+")).mapNotNull(WORDS::get).distinct().singleOrNull()
+
         fun of(rgb: Int): Hue {
             val r = rgb shr 16 and 0xFF
             val g = rgb shr 8 and 0xFF
@@ -98,7 +106,7 @@ enum class Hue(val label: String, val swatch: Int) {
                 else -> (r - g).toDouble() / delta + 4
             }
             return when {
-                h < 15 || h >= 345 -> if (sat < 0.5 && max > 200) PINK else if (max < 130 && sat < 0.7) BROWN else RED
+                h < 15 || h >= 345 -> if (sat < 0.5 && max > 200) PINK else if (max < 170 && sat < 0.65 || max < 130 && sat < 0.7) BROWN else RED
                 h < 45 -> if (max < 170) BROWN else ORANGE
                 h < 70 -> YELLOW
                 h < 170 -> GREEN
@@ -111,6 +119,28 @@ enum class Hue(val label: String, val swatch: Int) {
 }
 
 object Catalog {
+    /**
+     * What is on a tag, in words. Tags hold no colour name, and the SKU of another brand's filament is only a
+     * stand-in, so the filament is looked up by brand, type and colour. [Filament.name] is empty if it isn't known.
+     */
+    fun identify(data: TagData, catalog: List<Filament>): Filament {
+        val sku = Skus.describe(data.sku)
+        if (data.isAnycubic && sku != null) {
+            return Filament("Anycubic", if (sku.type == data.type) sku.series else data.type, sku.colour, data.rgb)
+        }
+        val alike = catalog.filter {
+            it.rgb == data.rgb && aceType(it.material) == data.type && tagBrand(it.brand).equals(data.brand, ignoreCase = true)
+        }
+        // The same colour often comes in several finishes; temperatures, weight and SKU can tell them apart.
+        for (group in listOf(alike.filter { it.toTag() == data }, alike.filter { it.toTag().copy(sku = data.sku) == data }, alike)) {
+            // "Coffee Brown" also does for a group that has "2.0 Coffee Brown" in it.
+            val shared = group.minByOrNull { it.name.length } ?: continue
+            if (!group.all { it.name.contains(shared.name, ignoreCase = true) }) continue
+            return if (group.size == 1) shared else shared.copy(material = data.type)
+        }
+        return Filament(if (data.isAnycubic) "Anycubic" else data.brand, data.type, "", data.rgb)
+    }
+
     fun load(reader: BufferedReader): List<Filament> = reader.useLines { lines ->
         lines.filter { it.isNotBlank() }.map { line ->
             val c = line.split('\t')

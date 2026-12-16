@@ -107,6 +107,34 @@ class LibraryTest {
         assertNull(Skus.closest("PVA", 0))
     }
 
+    @Test fun skuHasTheColourOfTheFilament() {
+        for ((want, sku) in mapOf(
+            Triple("PLA+", 0x362111, "Coffee Brown") to "AHPLPBR-107", Triple("PLA", 0xC1101D, "Rapido Red") to "AHPLRR-105",
+            Triple("PLA", 0xDDC49A, "Beige") to "AHPLLB-105",
+            Triple("PETG", 0xECECE8, "Signal") to "AHPEBW-101", Triple("PETG", 0x343338, "Pitch Black") to "AHPEBK-101",
+            Triple("PLA", 0xB1B3B4, "Silver") to "AHPLSL-105", Triple("PETG", 0x58C91B, "Green Transparent") to "AHPETL-101",
+            Triple("TPU", 0xFFFFFF, "White") to "HTPMW-101",
+        )) assertEquals(want.toString(), sku, Skus.closest(want.first, want.second, want.third)?.sku)
+        assertEquals(Hue.BROWN, Hue.named("Coffee Brown"))
+        assertNull(Hue.named("Red-Yellow-Blue Tri"))
+        assertNull(Hue.named("Latte"))
+    }
+
+    @Test fun namesWhatIsOnATag() {
+        val coffee = Filament("Sunlu", "PLA+", "Coffee Brown", 0x362111)
+        val matte = Filament("Sunlu", "PLA Matte", "Night", 0x000000, nozzleMin = 200, nozzleMax = 210)
+        val basic = Filament("Sunlu", "PLA", "Black", 0x000000)
+        val all = listOf(coffee, matte, basic)
+        assertEquals(coffee, Catalog.identify(coffee.toTag(), all))
+        assertEquals("a tag with the old stand-in", coffee, Catalog.identify(coffee.toTag().copy(sku = "AHPLPBK-102"), all))
+        assertEquals(matte, Catalog.identify(matte.toTag(), all))
+        assertEquals("Coffee Brown", Catalog.identify(coffee.toTag(), listOf(coffee.copy(name = "2.0 Coffee Brown")) + all).name)
+        assertEquals("", Catalog.identify(basic.toTag().copy(nozzleMin = 1), all).name) // could be either one
+        assertEquals("", Catalog.identify(coffee.toTag().copy(rgb = 0x123456), all).name)
+        val genuine = Catalog.identify(TagData(), all)
+        assertEquals("Anycubic PLA Special Interstellar Violet", "${genuine.brand} ${genuine.material} ${genuine.name}")
+    }
+
     @Test fun describesSkusWhateverTheirRevision() {
         assertEquals("PLA Special · Interstellar Violet", Skus.describe("HPL17-107")!!.label)
         assertEquals("PLA+", Skus.describe("AHPLPDB-106")!!.type)

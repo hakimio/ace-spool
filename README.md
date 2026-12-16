@@ -38,7 +38,8 @@ Only pages 0x04–0x27 are ever written. The UID, lock and config pages are neve
 password-protected tags are refused before anything is written.
 
 **SKU:** the ACE seems to accept a tag only if it has a real Anycubic SKU, so for other brands the app suggests the
-closest Anycubic one. This comes from
+closest Anycubic one, going by colour first. Anycubic has few ABS, ASA and TPU colours, so there the SKU's colour can
+differ. The filament's own colour is always written to the tag as well. This comes from
 [one person's experiments](https://github.com/mrRobot62/anycubic_filament_sku_sniffer), not from Anycubic.
 
 ## 3D Filament Profiles account (optional)

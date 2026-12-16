@@ -27,7 +27,7 @@ class LibraryPanel(
     private val ui: PanelLibraryBinding,
     private val model: AppModel,
     private val say: (String) -> Unit,
-    private val onWrite: (TagData, material: String, Spool?) -> Unit,
+    private val onWrite: (TagData, material: String, colourName: String, Spool?) -> Unit,
     private val onAccount: () -> Unit,
 ) {
     private val context = ui.root.context
@@ -248,7 +248,7 @@ class LibraryPanel(
         s.link.setOnClickListener { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(f.url))) }
         s.primary.setOnClickListener {
             dialog.dismiss()
-            onWrite(tag, f.material, null)
+            onWrite(tag, f.material, f.name, null)
         }
         s.secondary.text = "Add to my spools"
         s.secondary.setOnClickListener {
@@ -312,14 +312,16 @@ class LibraryPanel(
     /** Spools that came from the account lack temperatures; fetch them before they go onto a tag. */
     private fun writeSpool(spool: Spool) {
         val api = model.api
-        if (spool.hasDetails || spool.onlineId == null || api == null || busy > 0) return onWrite(spool.tag, spool.material, spool)
+        if (spool.hasDetails || spool.onlineId == null || api == null || busy > 0) {
+            return onWrite(spool.tag, spool.material, spool.name, spool)
+        }
         working(true)
         model.background({ api.filament(spool.onlineId) }) { result ->
             working(false)
             result.onSuccess { f -> model.store.amend(spool.id) { it.copy(tag = f.toTag(), hasDetails = f.hasTemps) } }
                 .onFailure { say(explain(it) + " Typical temperatures are filled in.") }
             val fresh = model.store.get(spool.id) ?: return@background
-            onWrite(fresh.tag, fresh.material, fresh)
+            onWrite(fresh.tag, fresh.material, fresh.name, fresh)
         }
     }
 

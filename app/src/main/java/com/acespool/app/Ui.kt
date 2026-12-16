@@ -47,7 +47,7 @@ fun ViewSpecsBinding.show(heading: String, sub: String, tag: TagData, missing: S
     fun range(a: Int, b: Int) = if (a == b) "$a °C" else "$a–$b °C"
     val sku = Skus.describe(tag.sku)
     for ((name, value) in listOf(
-        "SKU" to if (sku == null) tag.sku.ifEmpty { "None" } else "${tag.sku}\n${sku.label}",
+        "SKU" to if (sku == null) tag.sku.ifEmpty { "None" } else "${tag.sku}\n${if (tag.isAnycubic) "" else "Anycubic match: "}${sku.label}",
         "Brand" to tag.brand.ifEmpty { "None" },
         "Type" to tag.type,
         "Colour" to tag.hex,

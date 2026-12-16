@@ -12,7 +12,7 @@ class ScanPanel(
     private val ui: PanelScanBinding,
     private val model: AppModel,
     private val say: (String) -> Unit,
-    private val onClone: (TagData) -> Unit,
+    private val onClone: (TagData, Filament) -> Unit,
     private val onOpenSpool: (Spool) -> Unit,
 ) {
     private val context = ui.root.context
@@ -35,9 +35,18 @@ class ScanPanel(
             if (pages == null) say("Copy a tag dump first, with lines like [04] 7B 00 65 00")
             else show(TagScan(ByteArray(0), null, pages))
         }
-        ui.copyToForm.setOnClickListener { model.scan?.data?.let(onClone) }
+        ui.copyToForm.setOnClickListener { model.scan?.data?.let { onClone(it, identify(it)) } }
         ui.saveSpool.setOnClickListener { save() }
         refresh()
+    }
+
+    /** Looks at the linked spool first, as that is what the user calls it. */
+    private fun identify(data: TagData): Filament {
+        val spool = model.scan?.uid?.takeIf { it.isNotEmpty() }?.let { model.store.byTag(it.toHex("")) }
+        if (spool != null && spool.tag.rgb == data.rgb && spool.tag.type == data.type) {
+            return Filament(spool.brand, spool.material, spool.name, data.rgb)
+        }
+        return Catalog.identify(data, model.catalog)
     }
 
     fun show(scan: TagScan) {
@@ -65,7 +74,10 @@ class ScanPanel(
         ui.dataCard.shown(data != null)
         if (data != null) {
             val missing = TagData.missing(scan.pages)
-            ui.specs.show(Skus.describe(data.sku)?.series ?: data.type, Skus.describe(data.sku)?.colour ?: data.brand, data, missing)
+            val what = identify(data)
+            ui.specs.show(
+                what.name.ifBlank { Hue.of(data.rgb).label }, "${what.brand} · ${what.material}".trim(' ', '·'), data, missing,
+            )
             val problems = TagData.compatibilityNotes(scan.pages)
             val notes = listOfNotNull(
                 if (missing.isEmpty()) null
@@ -102,13 +114,11 @@ class ScanPanel(
         val mine = model.store.all()
 
         fun saveNew() {
-            val sku = Skus.describe(data.sku)
+            val what = identify(data)
             model.store.put(
                 Spool(
                     id = UUID.randomUUID().toString(),
-                    brand = if (data.brand == "AC") "Anycubic" else data.brand,
-                    material = if (sku != null && sku.type == data.type) sku.series else data.type,
-                    name = sku?.colour.orEmpty().ifEmpty { data.hex },
+                    brand = what.brand, material = what.material, name = what.name.ifBlank { data.hex },
                     tag = data, remainingG = data.weightG,
                     tagIds = if (uid.isEmpty()) emptyList() else listOf(uid),
                 ),

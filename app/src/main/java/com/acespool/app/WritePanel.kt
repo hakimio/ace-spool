@@ -25,6 +25,9 @@ class WritePanel(
     /** Full material name behind the form, such as "PLA Matte", so that a SKU with the same finish is picked. */
     private var material = "PLA"
     private var type = "PLA"
+
+    /** What the colour is called, as long as it isn't changed. */
+    private var colourName = ""
     private var spoolId: String? = null
 
     /** While true the SKU follows type and colour. Ends when the user chooses a SKU. */
@@ -44,7 +47,9 @@ class WritePanel(
         ui.colour.doAfterTextChanged {
             ui.colourBox.error = null
             ui.swatch.showColour(colour(), 12)
+            if (!filling) colourName = ""
             updateSku()
+            explainSku()
         }
         val pick = { context.pickColour(colour() ?: 0x808080) { ui.colour.setText("%06X".format(it)) } }
         ui.swatch.setOnClickListener { pick() }
@@ -56,7 +61,7 @@ class WritePanel(
             explainSku()
         }
         ui.skuBox.setEndIconOnClickListener {
-            context.pickSku(Skus.ranked(rankBy(), colour() ?: 0x808080).ifEmpty { Skus.all }) { sku ->
+            context.pickSku(Skus.ranked(rankBy(), colour() ?: 0x808080, colourName).ifEmpty { Skus.all }) { sku ->
                 ui.sku.setText(sku.sku)
                 if (type != sku.type) setType(sku.type)
             }
@@ -75,8 +80,9 @@ class WritePanel(
         ui.bedMax to ui.bedMaxBox, ui.weight to ui.weightBox, ui.length to ui.lengthBox, ui.diameter to ui.diameterBox,
     )
 
-    fun fill(tag: TagData, material: String = tag.type, spool: Spool? = null) {
+    fun fill(tag: TagData, material: String = tag.type, colourName: String = "", spool: Spool? = null) {
         filling = true
+        this.colourName = colourName
         this.material = material
         spoolId = spool?.id
         ui.brand.setText(tag.brand)
@@ -138,7 +144,7 @@ class WritePanel(
         if (filling || !skuFollows) return
         val rgb = colour() ?: return
         filling = true
-        ui.sku.setText(Skus.closest(rankBy(), rgb)?.sku.orEmpty())
+        ui.sku.setText(Skus.closest(rankBy(), rgb, colourName)?.sku.orEmpty())
         filling = false
         explainSku()
     }
@@ -150,7 +156,12 @@ class WritePanel(
             sku.isEmpty() -> "The ACE seems to need an Anycubic SKU. Pick the closest one."
             known == null -> "Not a known Anycubic SKU. The ACE may ignore this tag."
             known.type != type -> "${known.label}. This doesn't match the type above."
-            else -> known.label
+            else -> {
+                // Other brands' tags and spools may hold a stand-in that was picked less well.
+                val better = colour()?.let { Skus.closest(rankBy(), it, colourName) }
+                    ?.takeIf { !ui.brand.text.toString().trim().equals("AC", ignoreCase = true) && it.hue != known.hue }
+                known.label + if (better == null) "" else ". A closer colour is ${better.sku} (${better.colour})."
+            }
         }
     }
 
@@ -208,7 +219,7 @@ class WritePanel(
             }
         }
         for (s in store.all().filter { it.id != spoolId }.take(8)) {
-            addChip(s.title, s.tag.rgb).setOnClickListener { fill(s.tag, s.material, s) }
+            addChip(s.title, s.tag.rgb).setOnClickListener { fill(s.tag, s.material, s.name, s) }
         }
         for (type in KNOWN_TYPES) {
             val base = if (type == "PLA") TagData() else Filament("Anycubic", type, "", 0x000000).toTag()
