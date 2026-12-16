@@ -65,7 +65,7 @@ data class Filament(
         val bMin = bedMin ?: bedMax ?: t.bedMin
         val bMax = bedMax ?: bedMin ?: t.bedMax
         return TagData(
-            sku = Skus.closest(material, rgb ?: 0x808080)?.sku.orEmpty(), brand = tagBrand(brand), type = type, rgb = rgb ?: 0x808080,
+            sku = Skus.closest(material, rgb ?: 0x808080, name)?.sku.orEmpty(), brand = tagBrand(brand), type = type, rgb = rgb ?: 0x808080,
             nozzleMin = minOf(nMin, nMax), nozzleMax = maxOf(nMin, nMax),
             bedMin = minOf(bMin, bMax), bedMax = maxOf(bMin, bMax),
             diameter = diameter, weightG = weightG,

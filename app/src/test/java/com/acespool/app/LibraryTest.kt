@@ -102,6 +102,8 @@ class LibraryTest {
             ("PLA Silk" to 0xC4C4C4) to "AHSCSL-102", ("PETG-CF" to 0x000010) to "AHPEBK-101",
             ("ASA" to 0xF8F8F8) to "HASWH-101", ("TPU-95A" to 0xF01010) to "HTPCR-101", ("PLA+" to 0x050505) to "AHPLPBK-102",
         )) assertEquals(want.toString(), sku, Skus.closest(want.first, want.second)?.sku)
+        assertEquals("AHPEDB-101", Skus.closest("PETG", 0x0762C8, "Blue")?.sku) // the name beats a closer shade
+        assertTrue(Skus.ranked("PETG", 0x0762C8).take(2).all { Hue.of(it.rgb!!) == Hue.BLUE })
         assertNull(Skus.closest("PVA", 0))
     }
 

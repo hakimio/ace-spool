@@ -120,6 +120,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showTab(id: Int) {
+        ui.root.hideKeyboard()
         ui.scan.root.shown(id == R.id.nav_scan)
         ui.write.root.shown(id == R.id.nav_write)
         ui.library.root.shown(id == R.id.nav_library)

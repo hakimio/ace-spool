@@ -43,8 +43,12 @@ object Skus {
         return Sku(sku, series, "", null)
     }
 
-    /** SKUs for [material], best match first: same finish if Anycubic makes it, then nearest colour. */
-    fun ranked(material: String, rgb: Int): List<Sku> {
+    /**
+     * SKUs for [material], best match first: same finish if Anycubic makes it, then the same colour name,
+     * then the nearest colour. The listed colours are rough, so a match within the colour family goes first.
+     */
+    fun ranked(material: String, rgb: Int, name: String = ""): List<Sku> {
+        fun plain(s: String) = s.lowercase().replace("gray", "grey").trim()
         val type = aceType(material)
         val finish = FINISHES.firstOrNull { material.contains(it, ignoreCase = true) }
         fun offFinish(s: Sku) = when {
@@ -52,10 +56,15 @@ object Skus {
             else -> FINISHES.any { it in s.series }
         }
         return all.filter { it.type == type }
-            .sortedWith(compareBy({ offFinish(it) }, { distance(it.rgb!!, rgb) }, { "Refill" in it.series }, { it.colour == "Clear" }))
+            .sortedWith(
+                compareBy(
+                    { offFinish(it) }, { plain(it.colour) != plain(name) }, { Hue.of(it.rgb!!) != Hue.of(rgb) },
+                    { distance(it.rgb!!, rgb) }, { "Refill" in it.series }, { it.colour == "Clear" },
+                ),
+            )
     }
 
-    fun closest(material: String, rgb: Int): Sku? = ranked(material, rgb).firstOrNull()
+    fun closest(material: String, rgb: Int, name: String = ""): Sku? = ranked(material, rgb, name).firstOrNull()
 
     /** Colour difference weighted roughly the way the eye sees it. */
     private fun distance(a: Int, b: Int): Int {

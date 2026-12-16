@@ -18,6 +18,7 @@
         <item name="colorOutline">@color/text_soft</item>
         <item name="colorOutlineVariant">@color/line</item>
         <item name="colorError">@color/bad</item>
+        <item name="elevationOverlayEnabled">false</item>
         <item name="materialCardViewStyle">@style/Card</item>
         <item name="textInputStyle">@style/Field</item>
     </style>

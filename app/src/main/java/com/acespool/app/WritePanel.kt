@@ -1,10 +1,14 @@
 package com.acespool.app
 
+import android.graphics.drawable.GradientDrawable
 import android.text.method.DigitsKeyListener
-import android.widget.ArrayAdapter
+import android.view.LayoutInflater
+import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
+import com.acespool.app.databinding.DialogTypeBinding
 import com.acespool.app.databinding.PanelWriteBinding
 import com.google.android.material.chip.Chip
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import java.util.Locale
@@ -20,6 +24,7 @@ class WritePanel(
 
     /** Full material name behind the form, such as "PLA Matte", so that a SKU with the same finish is picked. */
     private var material = "PLA"
+    private var type = "PLA"
     private var spoolId: String? = null
 
     /** While true the SKU follows type and colour. Ends when the user chooses a SKU. */
@@ -27,15 +32,12 @@ class WritePanel(
     private var filling = false
 
     init {
-        ui.type.setAdapter(ArrayAdapter(context, android.R.layout.simple_list_item_1, KNOWN_TYPES))
-        ui.type.threshold = 100 // always offer the whole list, never filter it by what is typed
-        ui.type.setOnItemClickListener { _, _, _, _ ->
-            TYPE_TEMPS[ui.type.text.toString()]?.let(::fillTemps)
-            updateSku()
-        }
-        ui.type.doAfterTextChanged {
-            ui.typeBox.error = null
-            updateSku()
+        ui.type.setSimpleItems((KNOWN_TYPES + CUSTOM).toTypedArray())
+        ui.type.setOnItemClickListener { _, _, i, _ ->
+            if (i < KNOWN_TYPES.size) setType(KNOWN_TYPES[i]) else {
+                ui.type.setText(type, false)
+                askCustomType()
+            }
         }
         ui.diameter.keyListener = DigitsKeyListener.getInstance("0123456789.,")
 
@@ -54,14 +56,16 @@ class WritePanel(
             explainSku()
         }
         ui.skuBox.setEndIconOnClickListener {
-            val type = ui.type.text.toString()
             context.pickSku(Skus.ranked(rankBy(), colour() ?: 0x808080).ifEmpty { Skus.all }) { sku ->
                 ui.sku.setText(sku.sku)
-                if (aceType(type) != sku.type) ui.type.setText(sku.type, false)
+                if (type != sku.type) setType(sku.type)
             }
         }
         for ((field, box) in numberFields() + (ui.brand to ui.brandBox)) field.doAfterTextChanged { box.error = null }
-        ui.writeButton.setOnClickListener { read()?.let { onWrite(it, spoolId) } }
+        ui.writeButton.setOnClickListener {
+            ui.root.hideKeyboard()
+            read()?.let { onWrite(it, spoolId) }
+        }
         fill(TagData(), "PLA")
         refreshPresets()
     }
@@ -76,7 +80,8 @@ class WritePanel(
         this.material = material
         spoolId = spool?.id
         ui.brand.setText(tag.brand)
-        ui.type.setText(tag.type, false)
+        type = tag.type
+        ui.type.setText(type, false)
         ui.colour.setText("%06X".format(tag.rgb))
         ui.sku.setText(tag.sku)
         fillTemps(Temps(tag.nozzleMin, tag.nozzleMax, tag.bedMin, tag.bedMax))
@@ -99,9 +104,34 @@ class WritePanel(
 
     private fun colour() = ProfilesApi.parseRgb(ui.colour.text.toString().trim())
 
-    private fun rankBy(): String {
-        val type = ui.type.text.toString()
-        return if (aceType(material) == aceType(type)) material else type
+    private fun rankBy() = if (aceType(material) == type) material else type
+
+    private fun setType(new: String) {
+        type = new
+        ui.type.setText(new, false)
+        TYPE_TEMPS[new]?.let(::fillTemps)
+        updateSku()
+        explainSku()
+    }
+
+    private fun askCustomType() {
+        val view = DialogTypeBinding.inflate(LayoutInflater.from(context))
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle("Custom type")
+            .setMessage("The ACE may only recognise ${KNOWN_TYPES.joinToString()}.")
+            .setView(view.root)
+            .setPositiveButton("Use type", null)
+            .setNegativeButton("Cancel", null)
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val text = view.name.text.toString().trim()
+            if (text.isEmpty() || text.any { it !in ' '..'~' }) {
+                view.nameBox.error = "Plain letters and digits only"
+                return@setOnClickListener
+            }
+            setType(text)
+            dialog.dismiss()
+        }
     }
 
     private fun updateSku() {
@@ -119,7 +149,7 @@ class WritePanel(
         ui.skuBox.helperText = when {
             sku.isEmpty() -> "The ACE seems to need an Anycubic SKU. Pick the closest one."
             known == null -> "Not a known Anycubic SKU. The ACE may ignore this tag."
-            known.type != aceType(ui.type.text.toString()) -> "${known.label}. This doesn't match the type above."
+            known.type != type -> "${known.label}. This doesn't match the type above."
             else -> known.label
         }
     }
@@ -148,8 +178,6 @@ class WritePanel(
             return n
         }
 
-        val type = ui.type.text.toString().trim()
-        if (type.isEmpty() || type.any { it !in ' '..'~' }) fail(ui.typeBox, "Enter a type")
         val brand = text(ui.brand, ui.brandBox)
         val rgb = colour() ?: 0.also { fail(ui.colourBox, "6 digits, like 5B618F") }
         val sku = text(ui.sku, ui.skuBox)
@@ -188,10 +216,14 @@ class WritePanel(
         }
     }
 
+    private companion object {
+        const val CUSTOM = "Custom…"
+    }
+
     private fun addChip(label: String, rgb: Int) = Chip(context).apply {
         text = label
-        chipIcon = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
+        chipIcon = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
             setColor(rgb or 0xFF000000.toInt())
             setStroke(context.dp(1), context.getColor(R.color.text_soft))
         }

@@ -6,8 +6,6 @@ import android.net.Uri
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.RecyclerView
 import com.acespool.app.databinding.PanelLibraryBinding
@@ -51,14 +49,19 @@ class LibraryPanel(
         ui.list.adapter = adapter
         for (type in listOf("PLA", "PLA+", "PETG", "ABS", "ASA", "TPU", "Other")) addFilter(ui.types, type, null)
         for (hue in Hue.entries) addFilter(ui.hues, hue.label, hue.swatch)
-        ui.mode.addOnButtonCheckedListener { _, _, checked -> if (checked) refresh(toTop = true) }
+        ui.mode.addOnButtonCheckedListener { _, _, checked ->
+            if (checked) {
+                ui.search.setText("")
+                refresh(toTop = true)
+            }
+        }
         ui.source.setOnCheckedStateChangeListener { _, _ -> refresh(toTop = true) }
         ui.types.setOnCheckedStateChangeListener { _, _ -> refresh(toTop = true) }
         ui.hues.setOnCheckedStateChangeListener { _, _ -> refresh(toTop = true) }
         ui.search.doAfterTextChanged { if (!online) refresh(toTop = true) }
         ui.search.setOnEditorActionListener { v, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEARCH) {
-                ViewCompat.getWindowInsetsController(v)?.hide(WindowInsetsCompat.Type.ime())
+                v.hideKeyboard()
                 if (online) searchOnline(1)
             }
             true
@@ -225,6 +228,7 @@ class LibraryPanel(
     }
 
     private fun sheet(): Pair<BottomSheetDialog, SheetFilamentBinding> {
+        ui.root.hideKeyboard()
         val dialog = BottomSheetDialog(context)
         val s = SheetFilamentBinding.inflate(LayoutInflater.from(context))
         dialog.setContentView(s.root)

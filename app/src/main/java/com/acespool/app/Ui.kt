@@ -7,9 +7,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.GridLayout
+import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TableRow
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.acespool.app.databinding.DialogColourBinding
 import com.acespool.app.databinding.RowFilamentBinding
 import com.acespool.app.databinding.ViewSpecsBinding
@@ -20,6 +23,10 @@ fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
 fun View.shown(visible: Boolean) {
     visibility = if (visible) View.VISIBLE else View.GONE
+}
+
+fun View.hideKeyboard() {
+    ViewCompat.getWindowInsetsController(this)?.hide(WindowInsetsCompat.Type.ime())
 }
 
 /** Paints the view as a colour dot, outlined so that white and black stay visible on any background. */
@@ -103,18 +110,20 @@ fun Context.pickColour(start: Int, picked: (Int) -> Unit) {
         ui.preview.showColour(rgb, 12)
         sliders.forEachIndexed { i, s -> s.value = (rgb shr (16 - 8 * i) and 0xFF).toFloat() }
     }
-    for (c in PALETTE) {
+    lateinit var line: LinearLayout
+    for ((i, c) in PALETTE.withIndex()) {
+        if (i % 6 == 0) {
+            line = LinearLayout(this)
+            line.setPadding(0, dp(4), 0, dp(4))
+            ui.palette.addView(line)
+        }
         val dot = View(this).apply {
             showColour(c)
             contentDescription = "#%06X".format(c)
             setOnClickListener { rgb = c; refresh() }
         }
-        ui.palette.addView(dot, GridLayout.LayoutParams().apply {
-            width = dp(40)
-            height = dp(40)
-            columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1, GridLayout.CENTER, 1f)
-            setMargins(dp(2), dp(4), dp(2), dp(4))
-        })
+        line.addView(dot, LinearLayout.LayoutParams(dp(40), dp(40)))
+        line.addView(Space(this), LinearLayout.LayoutParams(0, 1, 1f))
     }
     for ((i, name) in listOf("Red", "Green", "Blue").withIndex()) {
         val shift = 16 - 8 * i
@@ -123,6 +132,7 @@ fun Context.pickColour(start: Int, picked: (Int) -> Unit) {
             valueFrom = 0f
             valueTo = 255f
             stepSize = 1f
+            isTickVisible = false
             contentDescription = name
             addOnChangeListener { _, v, byUser ->
                 if (byUser) {

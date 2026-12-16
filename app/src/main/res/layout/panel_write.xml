@@ -67,9 +67,7 @@
                 android:id="@+id/type"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:inputType="textCapCharacters|textNoSuggestions"
-                android:maxLength="16"
-                android:maxLines="1" />
+                android:inputType="none" />
         </com.google.android.material.textfield.TextInputLayout>
 
             <Space android:layout_width="12dp" android:layout_height="1dp" />
