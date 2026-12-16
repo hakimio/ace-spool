@@ -119,6 +119,42 @@ class TagTest {
         assertEquals("Reading stopped at page 10.", TagIo.scan(cut).stoppedEarly)
     }
 
+    @Test fun partlyReadTagIsDecodedWithWhatItHas() {
+        val petg = TagData("HPEBK-103", "AC", "PETG", 0x102030, 231, 249, 71, 79, 170, 250, 750)
+        val full = genuine.take(4) + petg.encode().toList().chunked(4).map { it.toByteArray() }
+        assertNull(TagData.decode(full.take(0x14)))
+        assertTrue(TagData.isAce(full.take(0x14)))
+        assertEquals(petg.copy(nozzleMin = 230, nozzleMax = 250, bedMin = 70, bedMax = 80, diameter = 175, lengthM = 330, weightG = 1000),
+            TagData.decode(full.take(0x18)))
+        assertEquals(setOf("Nozzle", "Bed", "Diameter", "Length", "Weight"), TagData.missing(full.take(0x18)))
+        assertEquals(231, TagData.decode(full.take(0x1C))!!.nozzleMin)
+        assertEquals(setOf("Bed", "Diameter", "Length", "Weight"), TagData.missing(full.take(0x1C)))
+        assertEquals(petg, TagData.decode(full.take(0x20)))
+        assertTrue(TagData.missing(full.take(0x20)).isEmpty())
+        // Sharing a partial dump must not turn the unread pages into zeros.
+        assertEquals(0x18, Dump.parse(Dump.format(full.take(0x18)))!!.size)
+    }
+
+    @Test fun retriesAfterABriefLossOfContact() {
+        var calls = 0
+        val shaky = object : TagPort by FakeTag(genuine.toMutableList(), version(0x0F)) {
+            override fun read(page: Int) = if (calls++ % 3 != 2) throw IOException() else genuine.subList(0, 45)
+                .let { m -> (0 until 4).map { m[(page + it) % 45] }.reduce { a, b -> a + b } }
+        }
+        val s = TagIo.scan(shaky)
+        assertEquals(45, s.pages.size)
+        assertNull(s.stoppedEarly)
+    }
+
+    @Test fun shorterReadOfTheSameTagIsRecognised() {
+        fun scan(pages: List<ByteArray>, uid: Byte = 1) = TagScan(byteArrayOf(uid), null, pages)
+        assertTrue(scan(genuine.take(24)).isPartOf(scan(genuine)))
+        assertFalse(scan(genuine).isPartOf(scan(genuine.take(24))))
+        assertFalse(scan(genuine.take(24), 2).isPartOf(scan(genuine)))
+        val rewritten = genuine.toMutableList().also { it[0x14] = ByteArray(4) }
+        assertFalse(scan(rewritten.take(24)).isPartOf(scan(genuine)))
+    }
+
     @Test fun writesOnlyUserPagesAndVerifies() {
         for ((chip, size) in listOf(Chip.NTAG213 to 0x0F, Chip.NTAG215 to 0x11, Chip.NTAG216 to 0x13)) {
             val tag = blank(chip, size)

@@ -172,15 +172,14 @@ class MainActivity : AppCompatActivity() {
                     NfcTagPort(tag).use { TagIo.scan(it) }
                 } catch (_: IOException) {
                     null
-                } catch (_: SecurityException) {
-                    null // Android's way of saying the tag was already gone
                 }
                 runOnUiThread {
                     if (isDestroyed || model.mode != TagMode.Read) return@runOnUiThread
                     ui.nav.selectedItemId = R.id.nav_scan
                     if (scan == null) return@runOnUiThread say("Couldn't read the tag. Hold it still and try again.")
                     buzz()
-                    scanPanel.show(scan)
+                    // A brush past the same tag must not replace a better read of it.
+                    scanPanel.show(model.scan?.takeIf(scan::isPartOf) ?: scan)
                 }
             }
             is TagMode.Write -> {
@@ -190,8 +189,6 @@ class MainActivity : AppCompatActivity() {
                 val result = try {
                     NfcTagPort(tag).use { TagIo.write(it, mode.data) }
                 } catch (_: IOException) {
-                    lost
-                } catch (_: SecurityException) {
                     lost
                 }
                 runOnUiThread { showWriteResult(mode, result) }

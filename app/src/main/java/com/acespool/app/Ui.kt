@@ -38,7 +38,8 @@ fun View.showColour(rgb: Int?, cornerDp: Int = 100) {
     }
 }
 
-fun ViewSpecsBinding.show(heading: String, sub: String, tag: TagData) {
+/** [missing] names the rows whose value could not be read from the tag. */
+fun ViewSpecsBinding.show(heading: String, sub: String, tag: TagData, missing: Set<String> = emptySet()) {
     swatch.showColour(tag.rgb)
     title.text = heading
     subtitle.text = sub
@@ -63,7 +64,7 @@ fun ViewSpecsBinding.show(heading: String, sub: String, tag: TagData) {
             minWidth = context.dp(96)
         })
         row.addView(TextView(root.context).apply {
-            text = value
+            text = if (name in missing) "Not read" else value
             textSize = 15f
             setTextColor(context.getColor(R.color.text))
         })

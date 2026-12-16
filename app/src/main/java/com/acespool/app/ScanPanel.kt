@@ -64,10 +64,18 @@ class ScanPanel(
 
         ui.dataCard.shown(data != null)
         if (data != null) {
-            ui.specs.show(Skus.describe(data.sku)?.series ?: data.type, Skus.describe(data.sku)?.colour ?: data.brand, data)
-            val notes = TagData.compatibilityNotes(scan.pages)
+            val missing = TagData.missing(scan.pages)
+            ui.specs.show(Skus.describe(data.sku)?.series ?: data.type, Skus.describe(data.sku)?.colour ?: data.brand, data, missing)
+            val problems = TagData.compatibilityNotes(scan.pages)
+            val notes = listOfNotNull(
+                if (missing.isEmpty()) null
+                else "Only part of this tag was read. Scan it again for the rest. If you clone or save it now, typical " +
+                    "values are used for: ${missing.joinToString().lowercase()}.",
+                if (problems.isEmpty()) null
+                else "The ACE may not recognise this tag:\n" + problems.joinToString("\n") { "• $it" },
+            )
             ui.notes.shown(notes.isNotEmpty())
-            ui.notes.text = "The ACE may not recognise this tag:\n" + notes.joinToString("\n") { "• $it" }
+            ui.notes.text = notes.joinToString("\n\n")
             ui.saveSpool.shown(spool == null)
         }
 
@@ -75,7 +83,12 @@ class ScanPanel(
         ui.chipDetail.text = listOfNotNull(
             if (pasted) null else "UID ${scan.uidHex}",
             "${scan.pages.size} pages",
-            if (data == null) "No Anycubic ACE data on this tag. It may be blank: fill in the Write tab to use it." else null,
+            when {
+                data != null -> null
+                scan.pages.size <= FIRST_USER_PAGE || TagData.isAce(scan.pages) ->
+                    "Too little was read to show the filament. Hold the tag still and scan it again."
+                else -> "No Anycubic ACE data on this tag. It may be blank: fill in the Write tab to use it."
+            },
             if (scan.passwordProtected) "Password protected: this tag can be read and cloned, but not rewritten." else null,
             scan.stoppedEarly,
         ).joinToString("\n")

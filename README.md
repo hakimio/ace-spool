@@ -29,7 +29,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## Use
 
 - **Scan:** hold a tag to the back of the phone. You see the chip, UID, filament details and a full dump, which you can
-  copy or share. *Clone this tag* loads it into the write form, and *Open a copied dump* does the same from text.
+  copy or share. If contact is lost early, it shows what it could read and marks the rest *Not read*. *Clone this tag* loads it into the write form, and *Open a copied dump* does the same from text.
 - **Write:** fill in the form or pick something under *Start from*, tap *Write tag*, then hold the tag to the phone.
   The app reads everything back and tells you whether it matches.
 - **Filaments:** your spools, and *Find filament* to search about 6,700 filaments offline.

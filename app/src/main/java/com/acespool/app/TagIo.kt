@@ -62,6 +62,10 @@ class TagScan(
     val passwordProtected: Boolean
         get() = chip?.configPage?.let { pages.getOrNull(it) }?.let { it[3].toInt() and 0xFF <= LAST_USER_PAGE } ?: false
 
+    /** True if [other] is the same tag with the same contents, but read further. */
+    fun isPartOf(other: TagScan) = uid.contentEquals(other.uid) && pages.size < other.pages.size &&
+        pages.indices.all { pages[it].contentEquals(other.pages[it]) }
+
     fun asText() = buildString {
         if (uid.isNotEmpty()) appendLine("UID: $uidHex\nChip: $chipLabel")
         append(Dump.format(pages))
@@ -75,6 +79,7 @@ sealed class WriteResult {
 
 object TagIo {
     private const val MAX_PAGES = 256
+    private const val READ_ATTEMPTS = 3
 
     fun scan(port: TagPort): TagScan {
         val version = port.version()
@@ -83,14 +88,9 @@ object TagIo {
         var stopped: String? = null
         read@ while (pages.size < limit) {
             val block = try {
-                port.read(pages.size)
+                readPatiently(port, pages.size)
             } catch (e: IOException) {
                 if (pages.isEmpty()) throw e
-                if (limit != MAX_PAGES) stopped = "Reading stopped at page %02X.".format(pages.size)
-                break
-            }
-            if (block.size < 4 * PAGE_SIZE) {
-                if (pages.isEmpty()) throw IOException("The tag refused to be read")
                 if (limit != MAX_PAGES) stopped = "Reading stopped at page %02X.".format(pages.size)
                 break
             }
@@ -103,6 +103,21 @@ object TagIo {
             }
         }
         return TagScan(port.uid, version, pages, stopped)
+    }
+
+    /** Reads 4 pages, trying again after a brief loss of contact. */
+    private fun readPatiently(port: TagPort, page: Int): ByteArray {
+        var failure = IOException("The tag refused to be read")
+        repeat(READ_ATTEMPTS) { attempt ->
+            try {
+                if (attempt > 0) port.reconnect()
+                val block = port.read(page)
+                if (block.size >= 4 * PAGE_SIZE) return block
+            } catch (e: IOException) {
+                failure = e
+            }
+        }
+        throw failure
     }
 
     /** Writes [data] to pages 0x04..0x27 only, then reads them back. Checks for protection before touching anything. */
