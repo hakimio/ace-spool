@@ -5,7 +5,8 @@ It works offline. Needs Android 7 or newer and a phone with NFC.
 
 ## Build
 
-You need JDK 17 or newer and the Android SDK (platform 37, build-tools 37.0.0). Put the SDK path in
+You need JDK 17 or newer (Gradle itself runs on Java 25 and downloads it if it is missing) and the Android SDK
+(platform 37, build-tools 37.0.0). Put the SDK path in
 `local.properties`, for example `sdk.dir=C:/Users/you/Android/Sdk`.
 
 ```
