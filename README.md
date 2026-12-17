@@ -57,10 +57,12 @@ Only spools added from their search can be synced. Others stay on the phone.
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). In short (the license text is what counts):
+Copyright (C) 2026 Tomas Rimkus
 
-- You may use, fork, change and share the app and its source code for any noncommercial purpose.
-- You may not sell it or use it commercially, for example by selling it on Google Play.
-- It comes as is, without warranty, and the author is not liable for damages.
+[GNU General Public License v3.0](LICENSE) (GPL-3.0-only). In short (the license text is what counts):
 
-Third-party parts keep their own licenses, listed in [NOTICE.md](NOTICE.md).
+- You may use, fork, change and share the app, also commercially.
+- If you share the app or a changed version, you must do so under the same license and make the source code available.
+- It comes without warranty, and the author is not liable for damages.
+
+Third-party parts are listed in [NOTICE.md](NOTICE.md).
