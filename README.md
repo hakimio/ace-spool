@@ -3,6 +3,13 @@
 Android app that reads and writes the NFC tags on Anycubic ACE filament spools, and keeps a list of your spools.
 It works offline. Needs Android 7 or newer and a phone with NFC.
 
+<p>
+  <img src="docs/screenshots/scan.png" width="200" alt="Scanned tag with filament details and chip information">
+  <img src="docs/screenshots/write.png" width="200" alt="Form for writing a tag">
+  <img src="docs/screenshots/spools.png" width="200" alt="List of saved spools">
+  <img src="docs/screenshots/filament.png" width="200" alt="Filament details from the offline catalogue">
+</p>
+
 ## Build
 
 You need JDK 17 or newer (Gradle itself runs on Java 25 and downloads it if it is missing) and the Android SDK
